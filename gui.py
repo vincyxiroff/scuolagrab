@@ -61,9 +61,10 @@ class LoginPage(ttk.Frame):
 	the server: the key is derived here with vault.py and never leaves the app.
 	'''
 
-	def __init__(self, master, onsuccess, server=DEFAULTSERVER, username="", password=""):
+	def __init__(self, master, onsuccess, onskip=None, server=DEFAULTSERVER, username="", password=""):
 		super().__init__(master, padding=24)
 		self.onsuccess = onsuccess
+		self.onskip = onskip
 		self.mode = "login"
 		self.busy = False
 		self.queue = queue.Queue()
@@ -118,6 +119,9 @@ class LoginPage(ttk.Frame):
 		self.submitbutton.pack(side="left")
 		self.switchbutton = ttk.Button(buttons, text=i18n.t("login.create"), command=self.switch)
 		self.switchbutton.pack(side="left", padx=8)
+		self.skipbutton = ttk.Button(buttons, text=i18n.t("login.localskip"), command=self.skip) if onskip else None
+		if self.skipbutton:
+			self.skipbutton.pack(side="left", padx=(0, 8))
 
 		ttk.Label(self, text=i18n.t("login.note"), foreground="#888", wraplength=470, justify="left").grid(row=9, column=0, columnspan=2, sticky="sw", pady=(16, 0))
 
@@ -144,6 +148,11 @@ class LoginPage(ttk.Frame):
 			self.submitbutton.focus_set()
 		else:
 			(self.password if username else self.username).focus_set()
+
+	def skip(self):
+		'''The server is optional: go back to the local mode'''
+		if not self.busy and self.onskip:
+			self.onskip()
 
 	def updateserver(self, focus=True):
 		'''The address field is usable only with "Altro server"'''
@@ -210,7 +219,10 @@ class LoginPage(ttk.Frame):
 	def setbusy(self, busy):
 		self.busy = busy
 		state = "disabled" if busy else "normal"
-		for widget in (self.submitbutton, self.switchbutton, self.username, self.password, self.confirm, self.defaultbutton, self.custombutton, self.languagebox):
+		widgets = [self.submitbutton, self.switchbutton, self.username, self.password, self.confirm, self.defaultbutton, self.custombutton, self.languagebox]
+		if self.skipbutton:
+			widgets.append(self.skipbutton)
+		for widget in widgets:
 			widget.configure(state=state)
 		# the address follows the radio choice, not the busy state
 		self.updateserver(focus=False)
@@ -297,7 +309,7 @@ class LoginPage(ttk.Frame):
 		super().destroy()
 
 class App(tk.Tk):
-	def __init__(self, auth=True):
+	def __init__(self):
 		super().__init__()
 		self.title(i18n.t("app.title"))
 		self.geometry("1000x720")
@@ -314,14 +326,8 @@ class App(tk.Tk):
 		self.accounts = {}
 		self.loginpage = None
 		self.polldid = self.after(80, self.poll)
-		if auth:
-			# nothing works without an account: the first page is the login form
-			self.showlogin()
-		else:
-			self.userid = self.getuser()
-			self.build()
-			self.ready = True
-			self.refreshaccount()
+		# the server is optional: the app opens in local mode
+		self.uselocal()
 
 	def resetpage(self):
 		'''Remove the current page (login form or main layout) before showing the other'''
@@ -341,7 +347,7 @@ class App(tk.Tk):
 			server = utils.getsetting("server", DEFAULTSERVER)
 		if username is None:
 			username = utils.getsetting("username", "")
-		self.loginpage = LoginPage(self, self.onauth, server=server, username=username, password=password or "")
+		self.loginpage = LoginPage(self, self.onauth, onskip=self.uselocal, server=server, username=username, password=password or "")
 		self.loginpage.pack(fill="both", expand=True)
 
 	def switchlanguage(self, code):
@@ -400,23 +406,28 @@ class App(tk.Tk):
 		self.setstatus(i18n.t("app.ready"))
 
 	def saveaccount(self, service, username, password):
-		'''Store the platform login on the server, encrypted with the key held in memory'''
-		if not (self.session and self.key):
+		'''Store the platform login: in db.json locally, encrypted with the key held in memory on the server'''
+		if not self.session:
 			return
-		blob = vault.encrypt(self.key, self.session["userid"], service, {"username": username, "password": password})
-		apiclient.Client(self.session["server"]).saveaccount(self.session["token"], service, blob)
+		if self.session.get("local"):
+			utils.saveaccount(self.userid, service, username, password)
+		else:
+			if not self.key:
+				return
+			blob = vault.encrypt(self.key, self.session["userid"], service, {"username": username, "password": password})
+			apiclient.Client(self.session["server"]).saveaccount(self.session["token"], service, blob)
 		self.accounts[service] = {"username": username, "password": password}
 
 	def logout(self):
-		'''Back to the login page, forgetting the key and the decrypted accounts'''
+		'''End the server session, forgetting the key and the decrypted accounts'''
 		if self.busy:
 			return
 		session = self.session
 		self.session, self.key, self.accounts = None, None, {}
 		self.token, self.books = None, {}
-		if session:
+		if session and not session.get("local"):
 			threading.Thread(target=lambda: self.dologout(session), daemon=True).start()
-		self.showlogin()
+		self.uselocal()
 
 	def dologout(self, session):
 		try:
@@ -424,13 +435,33 @@ class App(tk.Tk):
 		except Exception:
 			pass
 
-	def getuser(self):
-		'''Local user used by the self test, where there is no server account'''
+	def localuser(self):
+		'''Local user of db.json: the app works without a server account'''
 		users = utils.getusers()
 		if not users:
 			utils.register("locale", "")
 			users = utils.getusers()
 		return utils.new_login(users[0], "", False)
+
+	def uselocal(self):
+		'''Main window without a server: accounts and tokens stay in db.json'''
+		self.resetpage()
+		self.userid = self.localuser()
+		self.session = {"username": i18n.t("app.localuser"), "local": True}
+		self.key = None
+		self.accounts = utils.getaccounts(self.userid)
+		self.token, self.books = None, {}
+		self.resizable(True, True)
+		self.minsize(860, 620)
+		self.geometry("1000x720")
+		self.title(i18n.t("app.title"))
+		self.build()
+		self.ready = True
+		self.userlabel.configure(text=self.session["username"])
+		self.log(i18n.t("log.localmode"))
+		self.log(i18n.t("log.folder", folder=self.folder()))
+		self.refreshaccount()
+		self.setstatus(i18n.t("app.ready"))
 
 	def build(self):
 		style = ttk.Style(self)
@@ -443,8 +474,10 @@ class App(tk.Tk):
 		header.pack(fill="x")
 		ttk.Label(header, text="scuolagrab", font=("TkDefaultFont", 20, "bold")).pack(side="left")
 		ttk.Label(header, text=i18n.t("app.tagline"), foreground="#666").pack(side="left", padx=(10, 0), pady=(8, 0))
-		self.logoutbutton = ttk.Button(header, text=i18n.t("app.signout"), command=self.logout)
-		self.logoutbutton.pack(side="right")
+		# local mode: the button opens the optional server login; on a server account it signs out
+		local = bool(self.session and self.session.get("local"))
+		self.accountbutton = ttk.Button(header, text=i18n.t("app.useserver") if local else i18n.t("app.signout"), command=self.showlogin if local else self.logout)
+		self.accountbutton.pack(side="right")
 		self.userlabel = ttk.Label(header, text="", foreground="#666")
 		self.userlabel.pack(side="right", padx=8)
 		self.languagebox = ttk.Combobox(header, state="readonly", width=10, values=list(i18n.LANGUAGES.values()))
@@ -534,7 +567,7 @@ class App(tk.Tk):
 		self.refreshaccount()
 
 	def refreshaccount(self):
-		'''Show the account saved on the server (decrypted in memory) for this service'''
+		'''Show the saved account for this service (local, or decrypted in memory from the server)'''
 		self.token = utils.gettoken(self.userid, self.service) if self.userid else None
 		account = self.accounts.get(self.service)
 		self.email.delete(0, "end")
@@ -568,7 +601,7 @@ class App(tk.Tk):
 		self.loginbutton.configure(state=state)
 		self.loadbutton.configure(state=state)
 		self.downloadbutton.configure(state=state)
-		self.logoutbutton.configure(state=state)
+		self.accountbutton.configure(state=state)
 
 	def call(self, function, *args):
 		self.queue.put(("call", function, args))
@@ -774,7 +807,7 @@ if __name__ == "__main__":
 			browser.close()
 		sys.exit(0)
 	if "--selftest" in sys.argv:
-		app = App(auth=False)
+		app = App()
 		print(f"ok: {app.title()} — {len(app.servicebox['values'])} services")
 		app.destroy()
 		sys.exit(0)

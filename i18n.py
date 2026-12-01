@@ -20,7 +20,7 @@ STRINGS = {
 	"app.crash": {"en": "Unexpected error: {error}\n\nDetails in {log}", "it": "Errore imprevisto: {error}\n\nDettagli in {log}"},
 
 	# login page
-	"login.hint": {"en": "Sign in with your scuolagrab account, or create one.", "it": "Accedi con il tuo account scuolagrab, oppure creane uno."},
+	"login.hint": {"en": "Sign in with your scuolagrab account, or create one, to keep the platform accounts on your server. Without a server the app saves them in db.json on this PC.", "it": "Accedi con il tuo account scuolagrab, oppure creane uno, per tenere gli account delle piattaforme sul tuo server. Senza server l'app li salva in db.json su questo PC."},
 	"login.hint.register": {"en": "The account is created on the server. The same password protects the platform accounts: if you lose it they cannot be recovered.", "it": "L'account viene creato sul server. La stessa password protegge gli account delle piattaforme: se la perdi non si possono recuperare."},
 	"login.server": {"en": "Server", "it": "Server"},
 	"login.address": {"en": "Address", "it": "Indirizzo"},
@@ -33,6 +33,7 @@ STRINGS = {
 	"login.create": {"en": "Create account", "it": "Crea un account"},
 	"login.registeraction": {"en": "Register", "it": "Registrati"},
 	"login.back": {"en": "I already have an account", "it": "Ho già un account"},
+	"login.localskip": {"en": "Use without server", "it": "Usa senza server"},
 	"login.note": {"en": "Platform accounts are stored on the server encrypted with this password.", "it": "Gli account delle piattaforme vengono salvati sul server cifrati con questa password."},
 	"login.busy.register": {"en": "Creating the account…", "it": "Creazione dell'account…"},
 	"login.busy.login": {"en": "Signing in…", "it": "Accesso…"},
@@ -45,6 +46,8 @@ STRINGS = {
 
 	# main window
 	"app.signout": {"en": "Sign out", "it": "Esci"},
+	"app.useserver": {"en": "Server account", "it": "Account server"},
+	"app.localuser": {"en": "without server", "it": "senza server"},
 	"app.service": {"en": "Service", "it": "Servizio"},
 	"app.account": {"en": "Service account", "it": "Account del servizio"},
 	"app.email": {"en": "Email / username", "it": "Email / username"},
@@ -61,7 +64,7 @@ STRINGS = {
 	"app.ready": {"en": "Ready", "it": "Pronto"},
 	"app.error": {"en": "Error", "it": "Errore"},
 	"app.token": {"en": "Token saved ✓", "it": "Token salvato ✓"},
-	"app.account.saved": {"en": "Account saved on the server ✓", "it": "Account salvato sul server ✓"},
+	"app.account.saved": {"en": "Account saved ✓", "it": "Account salvato ✓"},
 	"app.account.none": {"en": "No saved account", "it": "Nessun account salvato"},
 	"app.account.token": {"en": "{text} · token active", "it": "{text} · token attivo"},
 	"app.language": {"en": "Language", "it": "Lingua"},
@@ -69,11 +72,12 @@ STRINGS = {
 	# log and status messages
 	"log.welcome": {"en": "Signed in as {user}: {count} accounts stored on the server.", "it": "Accesso come {user}: {count} account salvati sul server."},
 	"log.folder": {"en": "Books are saved in {folder}", "it": "I libri vengono salvati in {folder}"},
+	"log.localmode": {"en": "No server: the platform accounts are saved in db.json on this PC.", "it": "Nessun server: gli account delle piattaforme vengono salvati in db.json su questo PC."},
 	"log.unreadable": {"en": "Accounts that could not be read (different password or damaged data): {list}", "it": "Account non leggibili (password diversa o dati rovinati): {list}"},
 	"log.signedout": {"en": "Signed out.", "it": "Uscito."},
 	"log.error": {"en": "Error: {error}", "it": "Errore: {error}"},
 	"log.loggingin": {"en": "Signing in to {service}…", "it": "Login su {service}…"},
-	"log.notsaved": {"en": "Account not saved on the server: {error}", "it": "Account non salvato sul server: {error}"},
+	"log.notsaved": {"en": "Account not saved: {error}", "it": "Account non salvato: {error}"},
 	"log.loginfailed": {"en": "Sign in failed: {error}", "it": "Login fallito: {error}"},
 	"log.loginok": {"en": "Signed in.", "it": "Login riuscito."},
 	"log.loadinglibrary": {"en": "Loading the {service} library…", "it": "Carico la libreria di {service}…"},

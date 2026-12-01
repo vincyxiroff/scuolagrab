@@ -33,10 +33,6 @@ def browserspath():
 	env = os.environ.get("PLAYWRIGHT_BROWSERS_PATH")
 	if env and env not in ("0", ""):
 		return Path(env)
-	if sys.platform == "win32":
-		return Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "ms-playwright"
-	if sys.platform == "darwin":
-		return Path.home() / "Library" / "Caches" / "ms-playwright"
 	return Path.home() / ".cache" / "ms-playwright"
 
 def chromiuminstalled():

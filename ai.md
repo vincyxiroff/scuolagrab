@@ -179,3 +179,12 @@ SBG_SECURE=1 python3 server/app.py   # cookie Secure, dietro reverse proxy HTTPS
 ```
 
 Nel menu: `d` → servizio → indice/i libro → download. Output in `files/<servizio>/<id>.pdf`. La versione server salva utenti, sessioni e login in `server/data/server.db` e i PDF nella stessa cartella `files/`.
+
+## 2026-12-01 — server facoltativo
+
+`gui.py` non richiede più un account sul server: si apre direttamente sulla finestra principale e i login delle piattaforme stanno in `db.json` (nuova tabella `accounts`, in chiaro come i token già presenti).
+
+- **GUI**: `App(auth=...)` rimosso, all'avvio `uselocal()` (`localuser()` crea/usa l'utente locale, `utils.getaccounts()` carica gli account). Il server resta un'opzione: **Account server** nell'header apre `LoginPage` (che ora ha **Usa senza server** per tornare indietro), **Esci** chiude la sessione e riporta in locale.
+- **Dati**: `saveaccount()` scrive in `db.json` in locale (`utils.saveaccount`) e cifra/invia al server solo con una sessione attiva; `utils.getaccounts/saveaccount/deleteaccount` nuovi.
+- **Testi**: `i18n` aggiornato (`app.useserver`, `app.localuser`, `login.localskip`, `log.localmode`; "Account salvato" non dice più "sul server"), README (entrambe le lingue) e commento `[app] Server` in `config-default.ini` riscritti: il server è facoltativo.
+- **Limite**: in modalità locale email e password delle piattaforme sono in chiaro in `db.json` (gitignored), come i token; la cifratura AES-GCM resta solo con un account sul server.

@@ -16,6 +16,7 @@ usertable = db.table("users")
 tokentable = db.table("tokens")
 booktable = db.table("books")
 settingtable = db.table("settings")
+accounttable = db.table("accounts")
 
 # Only the services that have been tested with a real account are exposed
 services = {"bsm": "bSmart", "hbs": "Mondadori HUB Scuola", "plc": "Sanoma My Place"}
@@ -164,3 +165,13 @@ def delete(userid):
 
 def addtoken(userid, servicename, token):
 	tokentable.upsert({"owner": userid, "service": servicename, "value": token}, (Query().owner == userid) & (Query().service == servicename))
+
+def getaccounts(userid):
+	'''Platform logins saved locally, keyed by service (used without a server)'''
+	return {row["service"]: {"username": row.get("username", ""), "password": row.get("password", "")} for row in accounttable.search(Query().owner == userid)}
+
+def saveaccount(userid, servicename, username, password):
+	accounttable.upsert({"owner": userid, "service": servicename, "username": username, "password": password}, (Query().owner == userid) & (Query().service == servicename))
+
+def deleteaccount(userid, servicename):
+	accounttable.remove((Query().owner == userid) & (Query().service == servicename))
