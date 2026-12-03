@@ -8,7 +8,7 @@ It produces much better output and will be supported in the future.
 This file will be left here as a cautinary tale for future developers.
 '''
 
-'''
+r'''
 import requests
 from Crypto.Cipher import Blowfish
 from Crypto.Util.Padding import unpad
