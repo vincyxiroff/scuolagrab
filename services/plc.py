@@ -9,6 +9,7 @@ import requests
 from playwright.sync_api import sync_playwright
 
 import config
+import dependencies
 import lib
 
 service = "plc"
@@ -63,11 +64,17 @@ def unescape(value):
 	except ValueError:
 		return value
 
+def launch(p):
+	'''Chromium without the library folder of a packaged app: see dependencies.browserenv'''
+	return p.chromium.launch(env=dependencies.browserenv())
+
 def loginonce(username, password):
-	'''Returns the token, False when the credentials are rejected and None on a technical failure'''
+	'''Returns the token, False when the credentials are rejected; raises PlaceError when the
+	browser or Auth0 fails (a crashed browser is not a wrong password)'''
+	rejected = False
 	try:
 		with sync_playwright() as p:
-			browser = p.chromium.launch()
+			browser = launch(p)
 			ctx = browser.new_context(locale="it-IT", user_agent=ua)
 			page = ctx.new_page()
 			# Auth0 can be slow, so the waits are generous: a slow page must not look like a wrong password
@@ -86,9 +93,8 @@ def loginonce(username, password):
 					break
 				try:
 					if "utente non riconosciuto" in page.inner_text("body").lower():
-						print("Login failed: wrong email or password")
-						browser.close()
-						return False
+						rejected = True
+						break
 				except Exception:
 					pass
 				page.wait_for_timeout(1000)
@@ -96,24 +102,35 @@ def loginonce(username, password):
 			# Only the session cookie is needed at runtime: keep it alone so no personal data (the analytics cookies carry the login email) is saved.
 			cookies = [{"name": c["name"], "value": c["value"], "domain": c["domain"], "path": c["path"]} for c in ctx.cookies() if c["name"] == "MY_PLACE_SESSION"]
 			browser.close()
+	except PlaceError:
+		raise
 	except Exception as e:
-		print(f"Login attempt failed: {e}")
-		return None
-	if not cookies:
+		raise PlaceError(f"the login browser failed: {e}") from e
+	if rejected:
 		print("Login failed: wrong email or password")
 		return False
+	if not cookies:
+		raise PlaceError("Auth0 did not finish the login (slow, blocked or rejected by the site)")
 	return json.dumps(cookies)
 
 def login(username, password):
+	error = None
 	for attempt in range(2):
-		token = loginonce(username, password)
+		try:
+			token = loginonce(username, password)
+		except PlaceError as e:
+			error = e
+			print(f"Login attempt failed: {e}")
+			if attempt == 0:
+				print("Retrying the login...")
+				time.sleep(3)
+			continue
 		if token:
 			return token
 		if token is False:
 			return None
-		if attempt == 0:
-			print("Retrying the login...")
-			time.sleep(3)
+	if error:
+		raise error
 	return None
 
 def checktoken(token):
@@ -161,7 +178,7 @@ def getbookaccess(token, bookid):
 	'''Get the real product id and the signed CloudFront cookies for this book'''
 	cookies = cookielist(token)
 	with sync_playwright() as p:
-		browser = p.chromium.launch()
+		browser = launch(p)
 		ctx = browser.new_context(locale="it-IT", user_agent=ua)
 		ctx.add_cookies(cookies)
 		page = ctx.new_page()

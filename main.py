@@ -133,7 +133,11 @@ def downloadbook():
 			username = Prompt.ask(f"[b]{servicename}[/b] username")
 			password = Prompt.ask(f"[b]{servicename}[/b] password", password=True)
 			with console.status(f"[bold green]Logging in to {servicename}..."):
-				token = utils.login(service, username, password)
+				try:
+					token = utils.login(service, username, password)
+				except Exception as e:
+					console.print(f"Error: {e}", style="red")
+					return
 			if token:
 				console.print(f"Logged in to [b]{servicename}[/b]!", style="green")
 			else:

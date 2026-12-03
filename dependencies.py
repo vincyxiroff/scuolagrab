@@ -41,6 +41,16 @@ def chromiuminstalled():
 		return False
 	return any(path.name.startswith("chromium") for path in cache.iterdir())
 
+loader = ("LD_LIBRARY_PATH", "LD_PRELOAD", "LD_AUDIT")
+
+def browserenv():
+	'''Environment for the browser launched by playwright.
+	A packaged app (PyInstaller: AppImage, .exe, macOS .app) puts its own folder in
+	LD_LIBRARY_PATH, so Chrome loads the bundled glib/gio/dbus instead of the system
+	ones: those copies come from the build machine's distro and Chrome aborts (SIGTRAP)
+	in its D-Bus thread. Chrome must see what it sees when it runs alone.'''
+	return {key: value for key, value in os.environ.items() if key not in loader}
+
 def installbrowser():
 	'''Download Chromium. In a packaged app the playwright driver is inside the bundle.'''
 	if isfrozen():

@@ -802,7 +802,7 @@ if __name__ == "__main__":
 	if "--checkbrowser" in sys.argv:
 		from playwright.sync_api import sync_playwright
 		with sync_playwright() as p:
-			browser = p.chromium.launch()
+			browser = p.chromium.launch(env=dependencies.browserenv())
 			print(f"chromium ok: {browser.version}")
 			browser.close()
 		sys.exit(0)
